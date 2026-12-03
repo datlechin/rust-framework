@@ -1147,6 +1147,18 @@ pub async fn show(Params(batch_id): Params<BatchId>) -> laravel::Result<Json<Bat
 
 `Batch` implements `Serialize`, so you can return it directly as JSON. It provides `progress` as a percentage from 0 to 100, along with `total_jobs`, `pending_jobs`, `failed_jobs`, `is_finished`, and `is_cancelled`.
 
+To list batches without knowing their IDs, such as on a dashboard of recent imports, call `queue::batches`. It returns batches with the most recently dispatched first, at most 50 unless you set a `limit`. To read the next page, pass the last batch's ID to `before`:
+
+```rust
+use laravel::queue;
+
+let batches = queue::batches().limit(25).await?;
+
+if let Some(last) = batches.last() {
+    let older = queue::batches().limit(25).before(last.id()).await?;
+}
+```
+
 <a name="batch-failures"></a>
 ### Batch failures
 

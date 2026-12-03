@@ -44,7 +44,9 @@ use crate::config::queue::{ConnectionConfig, FailedJobs, Queue as QueueConfig};
 use crate::container::{self, Container, Inject, LazyDriver, Services};
 
 pub use self::attempt::Attempt;
-pub use self::batch::{Batch, BatchId, IntoBatchJob, IntoBatchJobs, PendingBatch, cancel_batch, find_batch};
+pub use self::batch::{
+    Batch, BatchId, IntoBatchJob, IntoBatchJobs, PendingBatch, PendingBatches, batches, cancel_batch, find_batch,
+};
 #[doc(hidden)]
 pub use self::callback::__CallbackRegistration;
 pub use self::callback::{Callback, Catch, ChainCatch, Finally, Then};

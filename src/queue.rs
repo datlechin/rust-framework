@@ -96,9 +96,9 @@ pub use laravel_queue::queue::{
     Attempt, Batch, BatchId, Callback, CallbackList, Catch, ChainCatch, ChainDispatched, ConnectionDefinition, Driver,
     Drivers, Failed, FailedJob, Finally, HEARTBEAT, IntoBatchJob, IntoBatchJobs, IntoJobs, IntoMiddleware, Job, JobId,
     JobList, JobOptions, JobResult, JobTimedOut, JobTypes, LEASE, Middleware, MiddlewareGroup, MissingModels, Next,
-    ParseIdError, PendingBatch, PendingBulk, PendingChain, PendingDispatch, PendingFailedJobs, Pushed, PushedBatch,
-    QueueFake, QueueManager, QueueSizes, Queueable, Reservation, ReservedJob, Then, batch, bulk, callback,
-    cancel_batch, chain, dispatch, dispatch_sync, events, failed_jobs, fake, find_batch, find_failed_job,
+    ParseIdError, PendingBatch, PendingBatches, PendingBulk, PendingChain, PendingDispatch, PendingFailedJobs, Pushed,
+    PushedBatch, QueueFake, QueueManager, QueueSizes, Queueable, Reservation, ReservedJob, Then, batch, batches, bulk,
+    callback, cancel_batch, chain, dispatch, dispatch_sync, events, failed_jobs, fake, find_batch, find_failed_job,
     forget_failed_job, job, manager, middleware, retry_failed_job,
 };
 
