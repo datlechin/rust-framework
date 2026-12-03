@@ -185,6 +185,10 @@ pub struct Field<M> {
     pub name: &'static str,
     /// The name of the struct's field that holds the column.
     pub field: &'static str,
+    /// The column's Rust type as the struct spells it, such as `Option<Timestamp>`.
+    pub rust_type: &'static str,
+    /// Whether the column's type is an `Option`, so the column can be NULL.
+    pub nullable: bool,
     /// Reads the model's value for the column.
     pub value: for<'a> fn(&'a M) -> Value<'a>,
     /// Whether a create must set the column.

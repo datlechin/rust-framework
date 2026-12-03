@@ -247,13 +247,22 @@ pub(crate) fn expand(options: Options, mut item: ItemStruct) -> syn::Result<Toke
     let fields_meta: Vec<TokenStream> = columns
         .iter()
         .map(|column| {
-            let Column { ident, ty, name, .. } = column;
+            let Column {
+                ident,
+                ty,
+                name,
+                optional,
+                ..
+            } = column;
             let required = column.required(key);
             let relations = setters(column, &columns, &relations);
             let field = ident.unraw().to_string();
+            let rust_type = syntax::type_text(ty);
             quote_spanned!(ty.span()=> ::laravel::model::Field::<Self> {
                 name: #name,
                 field: #field,
+                rust_type: #rust_type,
+                nullable: #optional,
                 value: |__laravel_model| ::laravel::model::__value::<#ty>(&__laravel_model.#ident),
                 required: #required,
                 relations: &[#(#relations),*],
