@@ -16,6 +16,7 @@ pub mod delivery;
 mod dispatch;
 mod driver;
 pub mod events;
+mod failed;
 mod fake;
 mod job;
 mod middleware;
@@ -62,6 +63,9 @@ pub use self::driver::{
 };
 #[doc(hidden)]
 pub use self::driver::{ErasedDriver, ErasedJob, Factories};
+pub use self::failed::{
+    FailedJob, PendingFailedJobs, failed_jobs, find_failed_job, forget_failed_job, retry_failed_job,
+};
 pub use self::fake::{CallbackList, JobList, JobTypes, Pushed, PushedBatch, QueueFake, fake};
 #[doc(hidden)]
 pub use self::job::__Registration;

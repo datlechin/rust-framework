@@ -1343,6 +1343,29 @@ laravel queue:forget 0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53
 laravel queue:flush --hours=48
 ```
 
+Your application can do the same from code, such as from an operations dashboard. `queue::failed_jobs` lists failed jobs with the most recent first, like `queue:failed`. You may narrow the list to one queue and limit its length. Each `FailedJob` provides the job's `id`, `connection`, `queue`, `name`, `error`, and `failed_at`, and implements `Serialize`:
+
+```rust
+use laravel::prelude::*;
+use laravel::queue::{self, FailedJob, JobId};
+
+pub async fn index() -> laravel::Result<Json<Vec<FailedJob>>> {
+    let failed = queue::failed_jobs().queue("emails").limit(50).await?;
+
+    Ok(Json(failed))
+}
+
+pub async fn retry(Params(id): Params<JobId>) -> laravel::Result<Redirect> {
+    if !queue::retry_failed_job(id).await? {
+        return Err(laravel::abort(404));
+    }
+
+    Ok(Redirect::back())
+}
+```
+
+`queue::find_failed_job` returns the failed job with an ID, or `None`. `queue::retry_failed_job` pushes a failed job back onto its queue, like `queue:retry`, and `queue::forget_failed_job` deletes it, like `queue:forget`. Both return `false` if no failed job has the ID. When `queue.failed` is `FailedJobs::Discard`, these functions return an error.
+
 To delete all pending jobs from a queue, run `queue:clear`:
 
 ```shell
