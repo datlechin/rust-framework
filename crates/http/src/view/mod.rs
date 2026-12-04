@@ -514,7 +514,8 @@ struct CspNonce(Mutex<Option<String>>);
 ///
 /// Every tag that [`vite`] and [`vite_react_refresh`] render for this request includes `nonce="..."`,
 /// and templates can read the same value with `{{ csp_nonce() }}` for inline `<script>` or
-/// `<style>` tags. Passing an empty string clears the nonce.
+/// `<style>` tags. The built-in error pages, including the debug page, carry it on their inline
+/// tags too. Passing an empty string clears the nonce.
 ///
 /// ```no_run
 /// use laravel::http::{Next, Request, Response, middleware};
@@ -559,7 +560,7 @@ pub fn csp_nonce() -> Option<String> {
     nonce_in(&context)
 }
 
-fn nonce_in(context: &Context) -> Option<String> {
+pub(crate) fn nonce_in(context: &Context) -> Option<String> {
     context
         .local::<CspNonce>()
         .0

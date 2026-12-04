@@ -586,6 +586,41 @@ async fn debug_pages_show_where_a_handler_panicked() {
     );
 }
 
+#[laravel::http::middleware]
+async fn csp_nonce(request: Request, next: laravel::http::Next) -> laravel::http::Response {
+    laravel::view::use_csp_nonce("r4nd0m");
+    next.run(request).await
+}
+
+#[tokio::test]
+async fn built_in_error_pages_carry_the_csp_nonce_on_their_inline_tags() {
+    for debug in ["true", "false"] {
+        let app = Application::configure()
+            .replace_env(Env::from_iter([("APP_DEBUG", debug)]))
+            .with_middleware(|middleware, _| {
+                middleware.append(csp_nonce);
+            })
+            .with_routing(|routing, _| {
+                routing.routes(|route: &mut Router| {
+                    route.get("/disk", disk);
+                    route.get("/report", show_report);
+                });
+            })
+            .create();
+
+        for uri in ["/disk", "/report", "/missing"] {
+            let page = app.get(uri).await.text();
+            let tags = page.matches("<style").count() + page.matches("<script").count();
+            let nonced =
+                page.matches(r#"<style nonce="r4nd0m">"#).count() + page.matches(r#"<script nonce="r4nd0m">"#).count();
+            assert!(tags > 0 && nonced == tags, "{uri} with APP_DEBUG={debug}: {page}");
+        }
+    }
+
+    let page = quiet_app().get("/missing").await.text();
+    assert!(page.contains("<style>"), "{page}");
+}
+
 struct MissingGateway;
 struct FactoryGateway;
 

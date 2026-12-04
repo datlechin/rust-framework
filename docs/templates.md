@@ -526,6 +526,8 @@ Once set, every `<script>` and `<link>` tag that `vite(...)` and `vite_react_ref
 
 In a handler or middleware, `view::csp_nonce()` returns the same nonce as an `Option<String>`.
 
+Laravel's built-in [error pages](errors.md#error-pages), including the [debug page](errors.md#debug-mode), add the nonce to their inline `<style>` and `<script>` tags too, so they keep their styles and highlighting under the same policy.
+
 <a name="subresource-integrity"></a>
 #### Subresource integrity
 

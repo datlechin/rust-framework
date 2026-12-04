@@ -33,6 +33,8 @@ Adaptations:
   and failing-line background. Template excerpts remain plain text. If scripts
   are blocked or highlighting fails, server-rendered source remains readable.
 - Native `<details>` replaces Alpine's source disclosure.
+- The inline `<style>` and `<script>` tags carry the request's CSP nonce, if
+  the application set one with `view::use_csp_nonce`.
 - Values wrap rather than truncate, avoiding a JavaScript tooltip dependency.
 - No full stack trace, database queries, PHP runtime metadata, or clipboard controls.
 - Cookie and authorization headers remain omitted, as before the port.

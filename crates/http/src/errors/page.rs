@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use http::StatusCode;
 
 use super::panic::Panic;
+use crate::context::Context;
 use crate::error::{Error, ErrorInternals as _};
 use crate::html::escape;
 use crate::http::Request;
@@ -15,9 +16,10 @@ pub(super) fn simple(status: StatusCode, message: &str) -> String {
     let reason = crate::error::reason(status);
 
     format!(
-        r#"<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{code} {reason}</title><style>body{{margin:0}}{STYLE}</style></head><body><div class="laravel-error"><div class="center"><strong>{code}</strong><span>{shown}</span></div></div></body></html>"#,
+        r#"<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{code} {reason}</title><style{nonce}>body{{margin:0}}{STYLE}</style></head><body><div class="laravel-error"><div class="center"><strong>{code}</strong><span>{shown}</span></div></div></body></html>"#,
         code = status.as_u16(),
         reason = escape(reason),
+        nonce = nonce(),
         shown = escape(message),
     )
 }
@@ -29,6 +31,7 @@ pub(super) fn debug(error: &Error, status: StatusCode, request: &Request) -> Str
     format!(
         include_str!("renderer/page.html"),
         title = message,
+        nonce = nonce(),
         upstream_style = include_str!("renderer/dist/styles.css"),
         style = STYLE,
         script = include_str!("renderer/dist/scripts.js"),
@@ -43,6 +46,16 @@ pub(super) fn debug(error: &Error, status: StatusCode, request: &Request) -> Str
         diagnostics = diagnostics(error, &crate::config().app.base_path),
         context = request_context(request),
     )
+}
+
+/// The request's [`csp_nonce`](crate::view::csp_nonce) as an attribute of the page's inline
+/// `<style>` and `<script>` tags, so they apply under a Content Security Policy that allows only
+/// the nonce.
+fn nonce() -> String {
+    Context::current()
+        .and_then(|context| crate::view::nonce_in(&context))
+        .map(|nonce| format!(r#" nonce="{}""#, escape(&nonce)))
+        .unwrap_or_default()
 }
 
 fn diagnostics(error: &Error, base_path: &Path) -> String {
