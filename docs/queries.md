@@ -226,6 +226,7 @@ db::table("users").filter(col("votes").ge(100));
 | `like` | `like`, or `ilike` on PostgreSQL |
 | `starts_with`, `ends_with`, `contains` | `like` with `%` and `_` escaped automatically |
 | `like_case_sensitive` | `like`, or `glob` on SQLite |
+| `starts_with_case_sensitive`, `ends_with_case_sensitive`, `contains_case_sensitive` | `like_case_sensitive` with `%` and `_` escaped automatically |
 | `is_in`, `is_not_in` | `in (...)`, `not in (...)` |
 | `is_null`, `is_not_null` | `is null`, `is not null` |
 | `between` | `between ... and ...` |
@@ -245,6 +246,12 @@ db::table("coupons").filter(col("code").like_case_sensitive("SUMMER%"));
 ```
 
 On SQLite, its pattern must be a value (like a string) rather than another column.
+
+To match text literally while telling case apart, such as a code typed by a user, use `starts_with_case_sensitive`, `ends_with_case_sensitive`, or `contains_case_sensitive`. Like `contains`, they escape `%`, `_`, and `\` automatically, so the text matches the same rows on every database:
+
+```rust
+db::table("coupons").filter(col("code").contains_case_sensitive("50%"));
+```
 
 `is_null` and `is_not_null` check for `NULL` and `NOT NULL`. Comparing with `None` (an `Option` field, for example) also writes `is null`:
 

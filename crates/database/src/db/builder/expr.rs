@@ -819,7 +819,9 @@ impl Expr {
     /// ```
     ///
     /// On SQLite, the pattern must be a text value, not a column or SQL. If it isn't, the query
-    /// fails when it runs.
+    /// fails when it runs. A `\` in the pattern escapes `%` and `_` on every database but SQLite,
+    /// so match text such as user input with [`Self::contains_case_sensitive`],
+    /// [`Self::starts_with_case_sensitive`], or [`Self::ends_with_case_sensitive`] instead.
     pub fn like_case_sensitive(self, pattern: impl IntoExpr) -> Condition {
         Condition(ConditionKind::Like(
             self,
@@ -871,8 +873,52 @@ impl Expr {
         self.like_text("%", text.as_ref(), "%")
     }
 
+    /// Match rows where this expression starts with `text`, telling upper and lower case apart on
+    /// every database.
+    ///
+    /// As with [`Self::starts_with`], the `%`, `_`, and `\` characters in `text` match only
+    /// themselves. Each database tells case apart the same way it does for
+    /// [`Self::like_case_sensitive`].
+    ///
+    /// ```
+    /// use laravel::db::{self, col};
+    ///
+    /// let vip = db::table("coupons").filter(col("code").starts_with_case_sensitive("VIP_"));
+    /// ```
+    pub fn starts_with_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.text_match("", text.as_ref(), "%", Case::Sensitive)
+    }
+
+    /// Match rows where this expression ends with `text`, telling upper and lower case apart on
+    /// every database.
+    ///
+    /// As with [`Self::starts_with_case_sensitive`], the `%`, `_`, and `\` characters in `text`
+    /// match only themselves.
+    pub fn ends_with_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.text_match("%", text.as_ref(), "", Case::Sensitive)
+    }
+
+    /// Match rows where this expression contains `text`, telling upper and lower case apart on
+    /// every database.
+    ///
+    /// As with [`Self::starts_with_case_sensitive`], the `%`, `_`, and `\` characters in `text`
+    /// match only themselves.
+    ///
+    /// ```
+    /// use laravel::db::{self, col};
+    ///
+    /// let codes = db::table("coupons").filter(col("code").contains_case_sensitive("50%"));
+    /// ```
+    pub fn contains_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.text_match("%", text.as_ref(), "%", Case::Sensitive)
+    }
+
     /// A `like` match of `prefix`, `text`, and `suffix`, where `%` and `_` in `text` match only themselves.
     pub(crate) fn like_text(self, prefix: &str, text: &str, suffix: &str) -> Condition {
+        self.text_match(prefix, text, suffix, Case::Insensitive)
+    }
+
+    fn text_match(self, prefix: &str, text: &str, suffix: &str, case: Case) -> Condition {
         let mut pattern = String::with_capacity(prefix.len() + text.len() + suffix.len());
         pattern.push_str(prefix);
         for character in text.chars() {
@@ -882,12 +928,7 @@ impl Expr {
             pattern.push(character);
         }
         pattern.push_str(suffix);
-        Condition(ConditionKind::Like(
-            self,
-            pattern.into_expr(),
-            Escape::Backslash,
-            Case::Insensitive,
-        ))
+        Condition(ConditionKind::Like(self, pattern.into_expr(), Escape::Backslash, case))
     }
 
     /// Return a condition that holds when the JSON value at this column's path contains `value`.

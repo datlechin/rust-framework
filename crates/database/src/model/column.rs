@@ -433,6 +433,30 @@ impl<M, T: __Text> Column<M, T> {
     pub fn contains(self, text: impl AsRef<str>) -> Condition {
         self.expr().like_text("%", text.as_ref(), "%")
     }
+
+    /// Matches rows where the column starts with `text`, treating upper and lower case as
+    /// different on every database.
+    ///
+    /// The condition is the same as [`Expr::starts_with_case_sensitive`].
+    pub fn starts_with_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.expr().starts_with_case_sensitive(text)
+    }
+
+    /// Matches rows where the column ends with `text`, treating upper and lower case as different
+    /// on every database.
+    ///
+    /// The condition is the same as [`Expr::ends_with_case_sensitive`].
+    pub fn ends_with_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.expr().ends_with_case_sensitive(text)
+    }
+
+    /// Matches rows where the column contains `text`, treating upper and lower case as different
+    /// on every database.
+    ///
+    /// The condition is the same as [`Expr::contains_case_sensitive`].
+    pub fn contains_case_sensitive(self, text: impl AsRef<str>) -> Condition {
+        self.expr().contains_case_sensitive(text)
+    }
 }
 
 /// A column type that has a calendar date (`date`, `year`, `month`, and `day`).

@@ -363,6 +363,32 @@ fn like_and_date_parts_follow_each_dialect() {
     );
 }
 
+#[cfg(all(feature = "database-postgres", feature = "database-mysql"))]
+#[test]
+fn case_sensitive_text_matches_escape_the_text_on_each_dialect() {
+    let build = |connection: AnyConnection| {
+        connection
+            .table("coupons")
+            .filter(col("code").contains_case_sensitive("5%_*"))
+    };
+
+    assert_sql(
+        &build(postgres()),
+        r#"select * from "coupons" where "code"::text like $1"#,
+        &[text(r"%5\%\_*%")],
+    );
+    assert_sql(
+        &build(mysql()),
+        "select * from `coupons` where `code` like ? collate utf8mb4_bin",
+        &[text(r"%5\%\_*%")],
+    );
+    assert_sql(
+        &build(sqlite()),
+        "select * from `coupons` where `code` glob ?",
+        &[text("*5%_[*]*")],
+    );
+}
+
 #[test]
 fn case_sensitive_like_on_sqlite_needs_a_text_pattern() {
     assert_error(
@@ -1247,6 +1273,7 @@ async fn case_sensitive_matches() -> laravel::Result<()> {
                 "été",
                 "50*OFF",
                 "[VIP]",
+                "50%OFF",
             ]
             .map(|code| values! { code: code }),
         )
@@ -1271,7 +1298,8 @@ async fn case_sensitive_matches() -> laravel::Result<()> {
             "Été",
             "été",
             "50*OFF",
-            "[VIP]"
+            "[VIP]",
+            "50%OFF"
         ]
     );
     assert_eq!(
@@ -1284,6 +1312,28 @@ async fn case_sensitive_matches() -> laravel::Result<()> {
     assert!(matching(col("code").like_case_sensitive("5*")).await?.is_empty());
     assert_eq!(matching(col("code").like_case_sensitive("[V%")).await?, ["[VIP]"]);
     assert!(matching(col("code").like_case_sensitive("_VIP?")).await?.is_empty());
+
+    assert_eq!(
+        matching(col("code").starts_with_case_sensitive("Summer")).await?,
+        ["Summer_Sale", "SummerXSale"]
+    );
+    assert_eq!(
+        matching(col("code").contains_case_sensitive("r_S")).await?,
+        ["Summer_Sale"],
+        "`_` matches only itself"
+    );
+    assert_eq!(matching(col("code").contains_case_sensitive("0%")).await?, ["50%OFF"]);
+    assert_eq!(
+        matching(col("code").ends_with_case_sensitive("té")).await?,
+        ["Été", "été"]
+    );
+    assert_eq!(matching(col("code").starts_with_case_sensitive("É")).await?, ["Été"]);
+    assert_eq!(matching(col("code").contains_case_sensitive("*O")).await?, ["50*OFF"]);
+    assert_eq!(matching(col("code").ends_with_case_sensitive("P]")).await?, ["[VIP]"]);
+    assert_eq!(
+        matching(!col("code").contains_case_sensitive("ummer")).await?,
+        ["SUMMER25", "Été", "été", "50*OFF", "[VIP]", "50%OFF"]
+    );
 
     Ok(())
 }
