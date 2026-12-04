@@ -1,10 +1,11 @@
+use std::marker::PhantomData;
 use std::time::Duration;
 
 use laravel::Application;
 use laravel::config::app::App;
 use laravel::config::cors::Cors;
 use laravel::config::server::Server;
-use laravel::config::{self, Config, Env, Section};
+use laravel::config::{self, Config, Env, FromEnv, Section};
 use laravel::container::{Inject, singleton};
 use laravel::foundation::{ApplicationBuilder, ServiceProvider, StartupError};
 use laravel::testing::MakesHttpRequests;
@@ -164,6 +165,64 @@ fn changing_one_setting_keeps_the_section_s_missing_variables() {
         error.to_string().contains("`STRIPE_KEY` is required, but isn't set"),
         "{error}"
     );
+}
+
+struct SectionProvider<T>(PhantomData<fn() -> T>);
+
+impl<T: FromEnv> ServiceProvider for SectionProvider<T> {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.set_from_env::<T>(env);
+    }
+}
+
+fn configure_by_type<T: FromEnv>(env: Env) -> ApplicationBuilder {
+    Application::configure().replace_env(env).with_providers(|providers| {
+        providers.add(SectionProvider::<T>(PhantomData));
+    })
+}
+
+#[test]
+fn a_section_named_by_its_type_is_read_without_discovering_its_crate() {
+    let app = configure_by_type::<Services>(Env::from_iter([("STRIPE_KEY", "sk_env"), ("SERVICES_TIMEOUT", "30")]))
+        .with_config(|config, _| {
+            config.section_mut::<Services>().retries = 5;
+        })
+        .create();
+
+    let services = app.config().section::<Services>();
+    assert_eq!(services.stripe_key, "sk_env");
+    assert_eq!(services.timeout, Duration::from_secs(30));
+    assert_eq!(services.retries, 5);
+}
+
+#[test]
+fn a_section_named_by_its_type_stops_the_application_until_it_is_replaced() {
+    let error = configure_by_type::<Services>(Env::from_iter([("SERVICES_TIMEOUT", "soon")]))
+        .try_create()
+        .unwrap_err();
+
+    let StartupError::Env(error) = error else {
+        panic!("expected invalid environment variables, got {error:?}");
+    };
+    let message = error.to_string();
+    for problem in [
+        "`STRIPE_KEY` is required, but isn't set",
+        "`SERVICES_TIMEOUT` is set to `soon`, which is invalid",
+    ] {
+        assert!(message.contains(problem), "{problem}\n{message}");
+    }
+
+    let app = configure_by_type::<Services>(Env::default())
+        .with_config(|config, _| {
+            config.set(Services {
+                stripe_key: "sk_config_file".to_owned(),
+                ..Services::default()
+            });
+        })
+        .try_create()
+        .unwrap();
+
+    assert_eq!(app.config().section::<Services>().stripe_key, "sk_config_file");
 }
 
 pub struct Stripe {

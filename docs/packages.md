@@ -196,6 +196,8 @@ impl ServiceProvider for InspireServiceProvider {
 
 If you need to construct a configuration section in Rust rather than deriving `Section`, you may register it directly with `config.set(..)` inside your package provider's `config` method instead.
 
+When your package doesn't know the section's type ahead of time, such as a section that the application or one of your package's plugins chooses, bound the type by `FromEnv` and read it with `config.set_from_env::<T>(env)`, as described in [reading a section by its type](configuration.md#reading-a-section-by-its-type).
+
 Because every package provider's `config` method runs before the application's own `with_config` callback, an application that installs your package can override individual fields in `src/app.rs` while keeping the rest of your package's defaults intact. Derive `Clone` on your section struct so consuming applications can mutate it with `section_mut`:
 
 ```rust

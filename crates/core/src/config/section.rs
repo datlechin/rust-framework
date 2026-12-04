@@ -1,4 +1,4 @@
-use std::any::{TypeId, type_name};
+use std::any::type_name;
 use std::fmt;
 use std::ops::Deref;
 use std::str::FromStr;
@@ -128,13 +128,49 @@ pub trait __Builtin {
     fn __assign(self, config: &mut Config);
 }
 
-/// Sets a derived section from the environment, and keeps the problems recorded while reading it
-/// with the section, so replacing the section with [`Config::set`] drops them.
-#[doc(hidden)]
-pub fn __configure<T: Send + Sync + 'static>(config: &mut Config, env: &Env, from_env: fn(&Env) -> T) {
-    let (section, problems) = env.read_apart(from_env);
-    config.set(section);
-    config.section_problems.insert(TypeId::of::<T>(), problems);
+/// A config section that reads itself from the environment.
+///
+/// [`#[derive(Section)]`](derive@super::Section) implements `FromEnv`, so code that is generic
+/// over a section can bound it by `FromEnv` and read it with [`Config::set_from_env`]. For
+/// example, a package whose plugins each bring a section of their own:
+///
+/// ```
+/// use laravel::config::{Config, Env, FromEnv, Section};
+///
+/// pub trait Plugin {
+///     type Config: FromEnv;
+/// }
+///
+/// fn configure<P: Plugin>(config: &mut Config, env: &Env) {
+///     config.set_from_env::<P::Config>(env);
+/// }
+///
+/// #[derive(Clone, Section)]
+/// pub struct Exports {
+///     #[env("EXPORTS_DISK", default = "local")]
+///     pub disk: String,
+/// }
+///
+/// pub struct ExportsPlugin;
+///
+/// impl Plugin for ExportsPlugin {
+///     type Config = Exports;
+/// }
+///
+/// let mut config = Config::default();
+/// configure::<ExportsPlugin>(&mut config, &Env::from_iter([("EXPORTS_DISK", "s3")]));
+/// assert_eq!(config.section::<Exports>().disk, "s3");
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a config section that reads itself from the environment",
+    note = "derive `laravel::config::Section` for it"
+)]
+pub trait FromEnv: Sized + Send + Sync + 'static {
+    /// Reads the section from the environment, starting from its defaults.
+    ///
+    /// Invalid values and missing required values are recorded in `env`, and stop the
+    /// application from starting.
+    fn from_env(env: &Env) -> Self;
 }
 
 pub(super) fn discover(config: &mut Config, env: &Env, crate_name: &str) {

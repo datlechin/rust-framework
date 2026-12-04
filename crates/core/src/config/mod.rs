@@ -42,8 +42,8 @@ use self::env::Problems;
 pub use self::env::{Env, EnvInternals, InvalidEnv};
 use self::section::Sections;
 #[doc(hidden)]
-pub use self::section::{__Builtin, __Minutes, __Registration, __Seconds, __configure, __split};
-pub use self::section::{Section, config_of};
+pub use self::section::{__Builtin, __Minutes, __Registration, __Seconds, __split};
+pub use self::section::{FromEnv, Section, config_of};
 use crate::context::Internals;
 
 pub use self::unknown_value::UnknownValue;
@@ -87,8 +87,8 @@ pub use laravel_rust_macros::config_section as section;
 /// defaults.
 ///
 /// Name each field's variable with `#[env(..)]`, and give its default with `default = ..`. The
-/// derive implements the section's [`Default`] and writes a `from_env` constructor, whose
-/// documentation lists every variable the section reads:
+/// derive implements the section's [`Default`] and [`FromEnv`], and writes a `from_env`
+/// constructor, whose documentation lists every variable the section reads:
 ///
 /// ```
 /// use laravel::config::{Env, Section};
@@ -133,9 +133,10 @@ pub use laravel_rust_macros::config_section as section;
 ///
 /// The application finds the derived sections in its `app` library crate, so you don't register
 /// them. It reads them from the environment after service providers apply their config defaults
-/// and before the application's config files run. A package opts in with [`Config::discover`].
-/// Don't derive or implement `Default` for the section, because the derive already implements
-/// it. A misspelled option doesn't compile:
+/// and before the application's config files run. A package opts in with [`Config::discover`],
+/// or reads one section by its type with [`Config::set_from_env`]. Don't derive or implement
+/// `Default` or `FromEnv` for the section, because the derive already implements them. A
+/// misspelled option doesn't compile:
 ///
 /// ```compile_fail
 /// #[derive(laravel::config::Section)]
@@ -345,6 +346,37 @@ impl Config {
             self.sections.insert(section);
             self.section_problems.shift_remove(&TypeId::of::<T>());
         }
+
+        self
+    }
+
+    /// Reads the section of type `T` from the environment and sets it, as
+    /// [`discover`](Config::discover) does for each derived section of a crate.
+    ///
+    /// Use it to read a section by its type rather than by its crate, such as one that a package
+    /// takes as a type parameter or an associated type bound by [`FromEnv`]:
+    ///
+    /// ```
+    /// use std::marker::PhantomData;
+    ///
+    /// use laravel::config::{Config, Env, FromEnv};
+    /// use laravel::foundation::ServiceProvider;
+    ///
+    /// pub struct ReportsServiceProvider<C>(PhantomData<fn() -> C>);
+    ///
+    /// impl<C: FromEnv> ServiceProvider for ReportsServiceProvider<C> {
+    ///     fn config(&self, config: &mut Config, env: &Env) {
+    ///         config.set_from_env::<C>(env);
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// The invalid and missing variables recorded while reading the section stop the application
+    /// from starting, unless the section is replaced with [`set`](Config::set) first.
+    pub fn set_from_env<T: FromEnv>(&mut self, env: &Env) -> &mut Self {
+        let (section, problems) = env.read_apart(T::from_env);
+        self.set(section);
+        self.section_problems.insert(TypeId::of::<T>(), problems);
 
         self
     }

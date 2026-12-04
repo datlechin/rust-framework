@@ -7,6 +7,7 @@
     - [Reading environment variables](#reading-environment-variables)
     - [Accessing configuration values](#accessing-configuration-values)
 - [Your own configuration sections](#your-own-config-sections)
+    - [Reading a section by its type](#reading-a-section-by-its-type)
 - [Debug mode](#debug-mode)
 - [The base path](#the-base-path)
 - [Configuration in tests](#configuration-in-tests)
@@ -227,6 +228,30 @@ Elsewhere, like in a job or a console command, read it from the configuration wi
 ```rust
 let key = &laravel::config().section::<Stripe>().key;
 ```
+
+<a name="reading-a-section-by-its-type"></a>
+### Reading a section by its type
+
+Every section that derives `Section` also implements the `FromEnv` trait, so code that is generic over a section can name it as a type and read it. This is useful when you write a [package](packages.md) that lets the application, or the package's own plugins, choose a config type. The package bounds the type by `FromEnv` and reads it with `set_from_env` in its service provider's `config` method:
+
+```rust
+use laravel::config::{Config, Env, FromEnv};
+use laravel::foundation::ServiceProvider;
+
+pub trait Plugin: Send + Sync + 'static {
+    type Config: FromEnv;
+}
+
+pub struct PluginServiceProvider<P>(pub P);
+
+impl<P: Plugin> ServiceProvider for PluginServiceProvider<P> {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.set_from_env::<P::Config>(env);
+    }
+}
+```
+
+`set_from_env` reads one section the way Laravel reads the sections it discovers. An invalid or missing required variable stops the application from starting, unless a config file replaces the whole section with `config.set(..)`.
 
 <a name="debug-mode"></a>
 ## Debug mode
